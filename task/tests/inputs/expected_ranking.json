@@ -1,0 +1,14 @@
+{
+  "drop_reasons": {
+    "larch": "trust_floor"
+  },
+  "dropped": [
+    "larch"
+  ],
+  "order": [
+    "aspen",
+    "maple",
+    "cedar"
+  ],
+  "tie_break": "screen_ap_then_id"
+}

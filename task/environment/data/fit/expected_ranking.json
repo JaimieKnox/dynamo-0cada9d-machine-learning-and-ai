@@ -1,0 +1,9 @@
+{
+  "drop_reasons": {},
+  "dropped": [],
+  "order": [
+    "maple",
+    "cedar"
+  ],
+  "tie_break": "screen_ap_then_id"
+}

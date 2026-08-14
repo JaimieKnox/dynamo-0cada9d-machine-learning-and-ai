@@ -1,0 +1,37 @@
+{
+  "candidates": [
+    {
+      "composite": 0.709375,
+      "drop_reason": "",
+      "floor_ok": true,
+      "id": "cedar",
+      "mapped_rank": 0.0,
+      "mapped_screen": 0.709375,
+      "mapped_trust": 0.0,
+      "rank_n_queries": 0,
+      "rank_ndcg": 0.0,
+      "screen_ap": 0.709375,
+      "screen_n": 16,
+      "trust_ece": 0.0,
+      "trust_n": 0
+    },
+    {
+      "composite": 0.93769,
+      "drop_reason": "",
+      "floor_ok": true,
+      "id": "maple",
+      "mapped_rank": 0.0,
+      "mapped_screen": 0.93769,
+      "mapped_trust": 0.0,
+      "rank_n_queries": 0,
+      "rank_ndcg": 0.0,
+      "screen_ap": 0.93769,
+      "screen_n": 18,
+      "trust_ece": 0.0,
+      "trust_n": 0
+    }
+  ],
+  "fit_match": true,
+  "profile": "short",
+  "slice_mix": "east,west"
+}

@@ -1,0 +1,7 @@
+{
+  "fit_book_path": "/app/data/fit/book.json",
+  "overlap_path": "/app/data/fit/overlap.json",
+  "profile": "short",
+  "protocol_path": "/app/data/protocol.json",
+  "screen_path": "/app/data/fit/screen.csv"
+}

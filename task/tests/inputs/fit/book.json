@@ -1,0 +1,6 @@
+{
+  "overlap_path": "/tests/inputs/fit/overlap.json",
+  "profile": "short",
+  "protocol_path": "/tests/inputs/protocol.json",
+  "screen_path": "/tests/inputs/fit/screen.csv"
+}

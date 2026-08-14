@@ -1,0 +1,15 @@
+candidate_id,query_id,doc_id,score
+maple,l1,a,0.9
+maple,l1,u,0.8
+maple,l1,b,0.7
+maple,l1,c,0.2
+maple,l2,a,0.85
+maple,l2,u,0.84
+maple,l2,d,0.4
+cedar,l1,c,0.95
+cedar,l1,u,0.9
+cedar,l1,a,0.3
+cedar,l1,b,0.2
+cedar,l2,d,0.7
+cedar,l2,u,0.6
+cedar,l2,a,0.1

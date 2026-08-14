@@ -1,0 +1,10 @@
+{
+  "fit_book_path": "/tests/inputs/fit/book.json",
+  "overlap_path": "/tests/inputs/overlap.json",
+  "profile": "full",
+  "protocol_path": "/tests/inputs/protocol.json",
+  "rank_qrels_path": "/tests/inputs/rank_qrels.csv",
+  "rank_runs_path": "/tests/inputs/rank_runs.csv",
+  "screen_path": "/tests/inputs/screen.csv",
+  "trust_path": "/tests/inputs/trust.csv"
+}

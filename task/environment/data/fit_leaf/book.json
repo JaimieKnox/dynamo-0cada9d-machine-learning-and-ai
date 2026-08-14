@@ -1,0 +1,7 @@
+{
+  "fit_book_path": "/app/data/fit/book.json",
+  "profile": "leaf",
+  "protocol_path": "/app/data/protocol.json",
+  "rank_qrels_path": "/app/data/fit_leaf/rank_qrels.csv",
+  "rank_runs_path": "/app/data/fit_leaf/rank_runs.csv"
+}

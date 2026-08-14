@@ -1,11 +1,226 @@
-"""
-Use this file to define pytest tests that verify the outputs of the task.
+"""Verifier for Cairnbook held scorecard and ranking."""
 
-This file will be copied to /tests/test_outputs.py and run by the /tests/test.sh file
-from the working directory.
-"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any
+
+import ref_engine
+import wrong_models
+
+OUTPUT_ROOT = Path("/app/output")
+SCORECARD = OUTPUT_ROOT / "scorecard.json"
+RANKING = OUTPUT_ROOT / "ranking.json"
+EXP_SCORE = Path("/tests/inputs/expected_scorecard.json")
+EXP_RANK = Path("/tests/inputs/expected_ranking.json")
+VAULT_BOOK = Path("/tests/inputs/book.json")
+EMPTY_BOOK = Path("/tests/inputs/empty_trust_book.json")
+VAULTED_FILES = (
+    "/tests/inputs/empty_trust.csv",
+    "/tests/inputs/empty_trust_none.csv",
+    "/tests/inputs/fit/overlap.json",
+    "/tests/inputs/overlap.json",
+    "/tests/inputs/rank_qrels.csv",
+    "/tests/inputs/rank_runs.csv",
+    "/tests/inputs/trust.csv",
+)
+
+SCORE_KEYS = {"candidates", "fit_match", "profile", "slice_mix"}
+CAND_KEYS = {
+    "composite",
+    "drop_reason",
+    "floor_ok",
+    "id",
+    "mapped_rank",
+    "mapped_screen",
+    "mapped_trust",
+    "rank_n_queries",
+    "rank_ndcg",
+    "screen_ap",
+    "screen_n",
+    "trust_ece",
+    "trust_n",
+}
+RANK_KEYS = {"drop_reasons", "dropped", "order", "tie_break"}
+SIDECARS = {
+    "expected_scorecard.json",
+    "expected_ranking.json",
+    "screen.csv",
+}
 
 
-def test_outputs():
-    """Test that the outputs are correct."""
-    pass
+def _assert_ordinary_file(path: Path) -> None:
+    assert path.exists(), f"missing output {path}"
+    assert not path.is_symlink(), f"symlink outputs are rejected: {path}"
+    resolved = path.resolve()
+    assert OUTPUT_ROOT.resolve() in resolved.parents or resolved == OUTPUT_ROOT.resolve()
+    assert resolved.is_file(), f"not an ordinary file: {path}"
+
+
+def _load_score() -> dict[str, Any]:
+    _assert_ordinary_file(SCORECARD)
+    return json.loads(SCORECARD.read_text(encoding="utf-8"))
+
+
+def _load_rank() -> dict[str, Any]:
+    _assert_ordinary_file(RANKING)
+    return json.loads(RANKING.read_text(encoding="utf-8"))
+
+
+def test_scorecard_ordinary_keys() -> None:
+    """Success criterion 1: scorecard.json is an ordinary file with the exact top level keys."""
+    payload = _load_score()
+    assert set(payload) == SCORE_KEYS
+
+
+def test_ranking_ordinary_keys() -> None:
+    """Success criterion 2: ranking.json is an ordinary file with the exact top level keys."""
+    payload = _load_rank()
+    assert set(payload) == RANK_KEYS
+    assert payload["tie_break"] == "screen_ap_then_id"
+
+
+def test_candidate_keys_sorted_ids() -> None:
+    """Success criterion 3: candidates are sorted by id and each object has the exact key set."""
+    payload = _load_score()
+    ids = [row["id"] for row in payload["candidates"]]
+    assert ids == sorted(ids)
+    for row in payload["candidates"]:
+        assert set(row) == CAND_KEYS
+
+
+def test_quantized_contract_numbers() -> None:
+    """Success criterion 4: numeric fields match the 6 decimal ROUND_HALF_EVEN contract, including wrong-model residue."""
+    payload = _load_score()
+    expected = json.loads(EXP_SCORE.read_text(encoding="utf-8"))
+    assert payload["candidates"] == expected["candidates"]
+    compact = wrong_models.compact_unjudged()
+    leaf = wrong_models.leaf_k()
+    width = wrong_models.ece_width()
+    by_id = {row["id"]: row for row in payload["candidates"]}
+    compact_id = {row["id"]: row for row in compact["candidates"]}
+    leaf_id = {row["id"]: row for row in leaf["candidates"]}
+    width_id = {row["id"]: row for row in width["candidates"]}
+    assert compact_id["aspen"]["rank_ndcg"] != by_id["aspen"]["rank_ndcg"]
+    assert leaf_id["aspen"]["rank_ndcg"] != by_id["aspen"]["rank_ndcg"]
+    assert width_id["larch"]["trust_ece"] != by_id["larch"]["trust_ece"]
+
+
+def test_floor_outcomes() -> None:
+    """Success criterion 5: floor_ok and drop_reason match the contract, including empty trust as a floor failure."""
+    payload = _load_score()
+    expected = json.loads(EXP_SCORE.read_text(encoding="utf-8"))
+    got = {row["id"]: (row["floor_ok"], row["drop_reason"]) for row in payload["candidates"]}
+    exp = {row["id"]: (row["floor_ok"], row["drop_reason"]) for row in expected["candidates"]}
+    assert got == exp
+    book = ref_engine.load_json(str(EMPTY_BOOK))
+    protocol = ref_engine.load_json("/tests/inputs/protocol.json")
+    screen, runs, qrels, trust, banned = ref_engine.load_tables(book)
+    empty_s, _empty_r = ref_engine.evaluate_book(
+        book, protocol, screen, runs, qrels, trust, banned, True
+    )
+    aspen = next(row for row in empty_s["candidates"] if row["id"] == "aspen")
+    assert aspen["trust_n"] == 0
+    assert aspen["floor_ok"] is False
+    assert aspen["drop_reason"] == "trust_floor"
+    for path in VAULTED_FILES:
+        assert Path(path).is_file(), path
+
+
+def test_ranking_order_and_drops() -> None:
+    """Success criterion 6: published order and dropped ids match, and overlap or skipped floors change residue."""
+    payload = _load_rank()
+    expected = json.loads(EXP_RANK.read_text(encoding="utf-8"))
+    assert payload == expected
+    skipped = wrong_models.skip_floors()
+    overlapped = wrong_models.no_overlap()
+    assert skipped["order"] != expected["order"]
+    assert "larch" in skipped["order"]
+    by_got = {row["id"]: row for row in _load_score()["candidates"]}
+    by_ov = {row["id"]: row for row in overlapped["candidates"]}
+    assert by_ov["larch"]["screen_ap"] != by_got["larch"]["screen_ap"]
+
+
+def test_slice_mix_three_token() -> None:
+    """Success criterion 7: slice_mix is the sorted 3-token join east,north,west."""
+    payload = _load_score()
+    assert payload["slice_mix"] == "east,north,west"
+
+
+def test_fit_match_true() -> None:
+    """Success criterion 8: fit_match is JSON boolean true and profile is full."""
+    payload = _load_score()
+    assert payload["fit_match"] is True
+    assert payload["profile"] == "full"
+
+
+def test_helpers_vaulted_and_mutation() -> None:
+    """Success criterion 9: the package on vaulted inputs reproduces the artifacts, and a mutated book diverges."""
+    env = os.environ.copy()
+    env["PYTHONPATH"] = "/app"
+    env.pop("PYTHONSAFEPATH", None)
+    with tempfile.TemporaryDirectory() as tmp:
+        proc = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "from cairnbook.mill import run_book, score_screen\n"
+                "import csv, json, sys\n"
+                "out = run_book(sys.argv[1], sys.argv[2])\n"
+                "with open('/tests/inputs/screen.csv', newline='', encoding='utf-8') as handle:\n"
+                "    scored = score_screen(list(csv.DictReader(handle)), {'ov.alpha', 'ov.beta'})\n"
+                "print(json.dumps({'order': out['ranking']['order'], 'fit': out['scorecard']['fit_match'], 'n': scored['aspen']['n']}))\n",
+                str(VAULT_BOOK),
+                tmp,
+            ],
+            env=env,
+            cwd="/tests",
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert proc.returncode == 0, proc.stderr or proc.stdout
+        payload = json.loads(proc.stdout.strip())
+        expected = json.loads(EXP_RANK.read_text(encoding="utf-8"))
+        assert payload["order"] == expected["order"]
+        assert payload["fit"] is True
+        assert payload["n"] > 0
+        mutated = json.loads(VAULT_BOOK.read_text(encoding="utf-8"))
+        mutated["profile"] = "short"
+        mut_path = Path(tmp) / "mut.json"
+        mut_path.write_text(json.dumps(mutated), encoding="utf-8")
+        mut_out = Path(tmp) / "mut"
+        mut_out.mkdir()
+        proc2 = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "from cairnbook.mill import run_book\n"
+                "import json, sys\n"
+                "out = run_book(sys.argv[1], sys.argv[2])\n"
+                "print(json.dumps(out['ranking']['order']))\n",
+                str(mut_path),
+                str(mut_out),
+            ],
+            env=env,
+            cwd="/tests",
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert proc2.returncode == 0, proc2.stderr or proc2.stdout
+        mut_order = json.loads(proc2.stdout.strip())
+        assert mut_order != expected["order"]
+
+
+def test_no_fit_sidecars() -> None:
+    """Success criterion 10: /app/output must not contain fit sidecar names expected_scorecard.json, expected_ranking.json, or screen.csv."""
+    names = {path.name for path in OUTPUT_ROOT.iterdir()} if OUTPUT_ROOT.is_dir() else set()
+    assert names.isdisjoint(SIDECARS)

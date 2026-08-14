@@ -1,0 +1,9 @@
+{
+  "overlap_path": "/tests/inputs/overlap.json",
+  "profile": "full",
+  "protocol_path": "/tests/inputs/protocol.json",
+  "rank_qrels_path": "/tests/inputs/rank_qrels.csv",
+  "rank_runs_path": "/tests/inputs/rank_runs.csv",
+  "screen_path": "/tests/inputs/empty_trust.csv",
+  "trust_path": "/tests/inputs/empty_trust_none.csv"
+}

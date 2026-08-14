@@ -1,0 +1,67 @@
+{
+  "ece_span": 0.25,
+  "overlap_suites": [
+    "screen",
+    "trust"
+  ],
+  "profiles": {
+    "full": {
+      "ece_bins": 12,
+      "floors": {
+        "rank_ndcg": 0.35,
+        "screen_ap": 0.5,
+        "trust_ece": 0.12
+      },
+      "ndcg_k": 10,
+      "suites": [
+        "rank",
+        "screen",
+        "trust"
+      ],
+      "weights": {
+        "rank": 0.35,
+        "screen": 0.4,
+        "trust": 0.25
+      }
+    },
+    "leaf": {
+      "ece_bins": 8,
+      "floors": {
+        "rank_ndcg": 0.0,
+        "screen_ap": 0.0,
+        "trust_ece": 1.0
+      },
+      "ndcg_k": 5,
+      "suites": [
+        "rank"
+      ],
+      "weights": {
+        "rank": 1.0,
+        "screen": 0.0,
+        "trust": 0.0
+      }
+    },
+    "short": {
+      "ece_bins": 8,
+      "floors": {
+        "rank_ndcg": 0.0,
+        "screen_ap": 0.0,
+        "trust_ece": 1.0
+      },
+      "ndcg_k": 5,
+      "suites": [
+        "screen"
+      ],
+      "weights": {
+        "rank": 0.0,
+        "screen": 1.0,
+        "trust": 0.0
+      }
+    }
+  },
+  "suites": [
+    "rank",
+    "screen",
+    "trust"
+  ]
+}

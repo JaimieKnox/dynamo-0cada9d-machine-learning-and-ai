@@ -19,5 +19,14 @@ node_modules/
 # Secrets
 .env
 
-# Harbor
+# Harbo
 dist.tar.gz
+jobs/
+task/jobs/
+
+# Local generators
+task/_gen_cairn.py
+
+# Dynamo local Gates A-C marker (never commit)
+task/.dynamo_probe_ok
+.dynamo_probe_ok

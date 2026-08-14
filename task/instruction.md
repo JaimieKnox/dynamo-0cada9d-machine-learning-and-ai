@@ -1,17 +1,30 @@
-<!--
-  This file is the PROMPT handed verbatim to the model that will attempt your task.
-  Replace everything in this comment with your task instruction, then delete the comment.
+Implement `/app/cairnbook` so it obeys `/app/docs/BOOK.md`.
 
-  Guidelines:
-  - Write it yourself, as a domain expert. Do NOT generate it with an LLM.
-  - It's a prompt, not a document — no title, no section headers, no excessive Markdown.
-  - Write it the way you'd brief a skilled colleague.
-  - Use absolute paths (e.g. /app/output.txt), never relative paths.
-  - Be explicit about every expected output file and its exact format/schema.
-  - Include everything the agent needs to solve the task — and nothing more (don't
-    hint at or reveal your solution).
-  - Keep it concise (<= 1500 tokens). State the goal and required outputs; skip
-    backstory, roleplay, and filler.
--->
+The package already runs. This command stays green on the shipped tree:
 
-Replace this file with your task instruction.
+`python -m cairnbook --fit-check`
+
+Keep that fit check green. Matching fit alone is not enough for the held book.
+
+The held book is `/app/data/book.json`. After the mill satisfies the contract, run:
+
+`python -m cairnbook /app/data/book.json`
+
+That run must write `/app/output/scorecard.json` and `/app/output/ranking.json`.
+
+Read `/app/docs/BOOK.md` first. Then read `/app/data/protocol.json` for the closed suite table, `/app/data/fit/` and `/app/data/fit_rival/` as underdetermined short-profile recordings, `/app/data/fit_leaf/` as a rank-only `ndcg_k` 5 recording, and `/app/data/book.json` for the held full book. Fit expected files are not a held answer key.
+
+The documented public package surface is `python -m cairnbook`, `run_book`, `fit_check`, and `score_screen`. The starter already implements that surface. Bind the book profile through the protocol table. Do not invent extra required APIs.
+
+Success criteria:
+
+1. `/app/output/scorecard.json` is an ordinary non symlink file whose top level keys are exactly `candidates`, `fit_match`, `profile`, and `slice_mix`.
+2. `/app/output/ranking.json` is an ordinary non symlink file whose top level keys are exactly `drop_reasons`, `dropped`, `order`, and `tie_break`.
+3. `candidates` is sorted by `id` and each object has exactly the keys `composite`, `drop_reason`, `floor_ok`, `id`, `mapped_rank`, `mapped_screen`, `mapped_trust`, `rank_n_queries`, `rank_ndcg`, `screen_ap`, `screen_n`, `trust_ece`, and `trust_n`.
+4. Numeric score fields equal the contract values after 6 decimal `ROUND_HALF_EVEN` quantization.
+5. `floor_ok` and `drop_reason` equal the contract floor outcomes, including empty eligible sets on a profile suite.
+6. `order` and `dropped` equal the contract published ranking after floors.
+7. `slice_mix` equals the sorted comma-joined distinct eligible screen slice strings.
+8. `fit_match` is JSON boolean `true`, and `profile` equals `full`.
+9. Public helpers `run_book`, `fit_check`, and `score_screen` agree with the contract on vaulted `/tests/inputs` books, and a mutated vaulted book diverges from those artifacts.
+10. `/app/output` must not contain fit sidecar names `expected_scorecard.json`, `expected_ranking.json`, or `screen.csv`.
