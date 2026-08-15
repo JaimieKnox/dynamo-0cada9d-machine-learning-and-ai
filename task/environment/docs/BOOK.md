@@ -68,8 +68,9 @@ Opposite readings that are forbidden:
 - treating overlap ids as eligible on screen or trust
 - dropping overlap ids from rank
 - using `score < 0` or `score < 1` as the eligibility test so that `0` or `1` is dropped
+- scoring every run query on a profile that lists both screen and rank
 
-Average precision uses eligible rows for one candidate. Sort by score descending, then `row_id` ascending. At each positive label, add precision at that rank, then divide by the number of positives. When there are no eligible rows, or no positives, average precision is `0.0`.
+Average precision is the mean precision at each positive eligible row after sorting by score descending then `row_id` ascending. No eligible rows or no positives yields `0.0`.
 
 `slice_mix` is the sorted ascending comma-joined distinct nonempty `slice` strings on eligible screen rows. Encounter order is rejected.
 
@@ -77,17 +78,15 @@ Average precision uses eligible rows for one candidate. Sort by score descending
 
 Rank run columns are `candidate_id`, `query_id`, `doc_id`, `score`. Qrel columns are `query_id`, `doc_id`, `rel` with integer `rel` in `0` through `3`.
 
-For each candidate and each query, take the candidate's documents sorted by score descending, then `doc_id` ascending, and keep the first `ndcg_k` slots. Unjudged documents occupy those slots and contribute gain `0`. Removing unjudged documents before filling cutoff slots is rejected.
+When a profile lists both screen and rank, a candidate's nDCG uses only rank queries whose `query_id` is an eligible screen slice for that candidate. Other queries are omitted. They do not enter the mean as `0`. Scoring the full run query set in isolation is rejected. Rank-only profiles score every judged query. Copying a leaf-profile query reading onto the held full book is rejected.
 
-Gain at rank `i` (1-based) is `(2^rel - 1) / log2(i + 1)` for a judged document and `0` for an unjudged slot. Ideal DCG uses the judged relevances for that query sorted descending, then padded with zeros to `ndcg_k`. Queries with zero judged documents are omitted. They do not enter the mean as `0`. When no scored query remains, `rank_ndcg` is `0.0` and `rank_n_queries` is `0`.
-
-nDCG is the mean of per-query DCG/IDCG over remaining queries.
+Unjudged documents occupy the first `ndcg_k` cutoff slots and contribute gain `0`. Removing unjudged documents before filling those slots is rejected. Judged gain at 1-based rank `i` is `(2^rel - 1) / log2(i + 1)`. Ideal DCG uses judged relevances for that query sorted descending, then padded with zeros to `ndcg_k`. Queries with zero judged documents are omitted. When no scored query remains, `rank_ndcg` is `0.0` and `rank_n_queries` is `0`. nDCG is the mean of per-query DCG/IDCG over remaining queries.
 
 ## Trust rows
 
 Trust CSV columns are `row_id`, `candidate_id`, `score`, `label`, `overlap_id`. Eligibility matches screen, including the overlap id set.
 
-Equal-mass expected calibration error uses eligible rows for one candidate. Sort by score ascending, then `row_id` ascending. Split into `ece_bins` bins, or `n` bins when `n` is smaller. The first `n mod b` bins each receive one extra row. For each nonempty bin, add `|mean(label) - mean(score)| * size / n`. Equal-width bins are rejected. Descending score bin order is rejected.
+Equal-mass expected calibration error uses eligible rows for one candidate. Sort by score ascending, then `row_id` ascending. Leftover rows go to the first bins. Equal-width bins are rejected. Descending score bin order is rejected.
 
 When there are no eligible trust rows, `trust_ece` is `0.0` and `trust_n` is `0`.
 

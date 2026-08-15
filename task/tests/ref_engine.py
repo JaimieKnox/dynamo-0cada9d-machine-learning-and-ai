@@ -305,6 +305,16 @@ def evaluate_book(
             rec["mapped_screen"] = map_screen(rec["screen_ap"])
         if "rank" in suites:
             c_runs = [r for r in runs if str(r["candidate_id"]) == cid]
+            if (
+                "screen" in suites
+                and not opts.get("all_queries")
+            ):
+                allowed = {
+                    str(r["slice"])
+                    for r in screen
+                    if r["candidate_id"] == cid and str(r["slice"])
+                }
+                c_runs = [r for r in c_runs if str(r["query_id"]) in allowed]
             ndcg, nq = ndcg_at_k(c_runs, qrels, k, compact=bool(opts.get("compact")))
             rec["rank_ndcg"] = ndcg
             rec["rank_n_queries"] = nq

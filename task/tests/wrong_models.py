@@ -50,3 +50,9 @@ def ece_width(**_: Any) -> dict[str, Any]:
     """Equal-width bins change trust ECE on held rows."""
     scorecard, _ranking = _replay({"ece_width": True})
     return scorecard
+
+
+def all_queries(**_: Any) -> dict[str, Any]:
+    """Scoring every run query skips the screen-slice join and changes rank nDCG."""
+    scorecard, _ranking = _replay({"all_queries": True})
+    return scorecard
