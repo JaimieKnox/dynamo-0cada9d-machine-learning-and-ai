@@ -103,15 +103,19 @@ def test_quantized_contract_numbers() -> None:
     leaf = wrong_models.leaf_k()
     width = wrong_models.ece_width()
     isolated = wrong_models.all_queries()
+    globbed = wrong_models.global_slices()
     by_id = {row["id"]: row for row in payload["candidates"]}
     compact_id = {row["id"]: row for row in compact["candidates"]}
     leaf_id = {row["id"]: row for row in leaf["candidates"]}
     width_id = {row["id"]: row for row in width["candidates"]}
     isolated_id = {row["id"]: row for row in isolated["candidates"]}
+    glob_id = {row["id"]: row for row in globbed["candidates"]}
     assert compact_id["aspen"]["rank_ndcg"] != by_id["aspen"]["rank_ndcg"]
     assert leaf_id["aspen"]["rank_ndcg"] != by_id["aspen"]["rank_ndcg"]
     assert width_id["larch"]["trust_ece"] != by_id["larch"]["trust_ece"]
     assert isolated_id["aspen"]["rank_ndcg"] != by_id["aspen"]["rank_ndcg"]
+    assert by_id["aspen"]["rank_n_queries"] >= 2
+    assert glob_id["maple"]["rank_ndcg"] != by_id["maple"]["rank_ndcg"]
 
 
 def test_floor_outcomes() -> None:

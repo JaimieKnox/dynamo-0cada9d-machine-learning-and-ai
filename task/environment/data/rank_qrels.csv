@@ -5,6 +5,11 @@ east,d3,1
 east,d4,0
 east,d5,2
 east,d8,3
+north,d1,2
+north,d2,1
+north,d3,0
+north,d6,3
+north,d7,2
 q2,d1,2
 q2,d2,2
 q2,d3,0

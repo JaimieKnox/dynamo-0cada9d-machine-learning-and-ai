@@ -69,6 +69,7 @@ Opposite readings that are forbidden:
 - dropping overlap ids from rank
 - using `score < 0` or `score < 1` as the eligibility test so that `0` or `1` is dropped
 - scoring every run query on a profile that lists both screen and rank
+- using the book-level `slice_mix` as every candidate's rank query set
 
 Average precision is the mean precision at each positive eligible row after sorting by score descending then `row_id` ascending. No eligible rows or no positives yields `0.0`.
 
@@ -78,15 +79,15 @@ Average precision is the mean precision at each positive eligible row after sort
 
 Rank run columns are `candidate_id`, `query_id`, `doc_id`, `score`. Qrel columns are `query_id`, `doc_id`, `rel` with integer `rel` in `0` through `3`.
 
-When a profile lists both screen and rank, a candidate's nDCG uses only rank queries whose `query_id` is an eligible screen slice for that candidate. Other queries are omitted. They do not enter the mean as `0`. Scoring the full run query set in isolation is rejected. Rank-only profiles score every judged query. Copying a leaf-profile query reading onto the held full book is rejected.
+When a profile lists both screen and rank, full-book rank is bound through that candidate's eligible screen recording. Isolated rank scoring of the run file is rejected. Rank-only profiles score every judged query. Copying a leaf-profile query reading onto the held full book is rejected.
 
-Unjudged documents occupy the first `ndcg_k` cutoff slots and contribute gain `0`. Removing unjudged documents before filling those slots is rejected. Judged gain at 1-based rank `i` is `(2^rel - 1) / log2(i + 1)`. Ideal DCG uses judged relevances for that query sorted descending, then padded with zeros to `ndcg_k`. Queries with zero judged documents are omitted. When no scored query remains, `rank_ndcg` is `0.0` and `rank_n_queries` is `0`. nDCG is the mean of per-query DCG/IDCG over remaining queries.
+Unjudged documents stay in cutoff slots at gain `0`. Compacting them out is rejected. Queries with no judged documents are omitted. When no scored query remains, `rank_ndcg` is `0.0` and `rank_n_queries` is `0`.
 
 ## Trust rows
 
 Trust CSV columns are `row_id`, `candidate_id`, `score`, `label`, `overlap_id`. Eligibility matches screen, including the overlap id set.
 
-Equal-mass expected calibration error uses eligible rows for one candidate. Sort by score ascending, then `row_id` ascending. Leftover rows go to the first bins. Equal-width bins are rejected. Descending score bin order is rejected.
+Equal-mass calibration error is required on eligible trust rows. Equal-width bins are rejected. Descending score bin order is rejected.
 
 When there are no eligible trust rows, `trust_ece` is `0.0` and `trust_n` is `0`.
 

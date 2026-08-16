@@ -56,3 +56,9 @@ def all_queries(**_: Any) -> dict[str, Any]:
     """Scoring every run query skips the screen-slice join and changes rank nDCG."""
     scorecard, _ranking = _replay({"all_queries": True})
     return scorecard
+
+
+def global_slices(**_: Any) -> dict[str, Any]:
+    """Using book-level slice_mix as every candidate query set changes maple nDCG."""
+    scorecard, _ranking = _replay({"global_slices": True})
+    return scorecard
