@@ -62,3 +62,9 @@ def global_slices(**_: Any) -> dict[str, Any]:
     """Using book-level slice_mix as every candidate query set changes maple nDCG."""
     scorecard, _ranking = _replay({"global_slices": True})
     return scorecard
+
+
+def ece_tail(**_: Any) -> dict[str, Any]:
+    """Putting equal-mass leftovers on the last bins changes trust ECE."""
+    scorecard, _ranking = _replay({"ece_tail": True})
+    return scorecard

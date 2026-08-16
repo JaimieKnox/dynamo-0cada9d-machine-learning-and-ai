@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -16,8 +17,7 @@ import wrong_models
 OUTPUT_ROOT = Path("/app/output")
 SCORECARD = OUTPUT_ROOT / "scorecard.json"
 RANKING = OUTPUT_ROOT / "ranking.json"
-EXP_SCORE = Path("/tests/inputs/expected_scorecard.json")
-EXP_RANK = Path("/tests/inputs/expected_ranking.json")
+SEAL = Path(os.environ.get("CAIRN_SEAL", "/logs/verifier/sealed_expectations.json"))
 VAULT_BOOK = Path("/tests/inputs/book.json")
 EMPTY_BOOK = Path("/tests/inputs/empty_trust_book.json")
 VAULTED_FILES = (
@@ -72,6 +72,21 @@ def _load_rank() -> dict[str, Any]:
     return json.loads(RANKING.read_text(encoding="utf-8"))
 
 
+def _canon(obj: Any) -> str:
+    return json.dumps(obj, indent=2, sort_keys=True) + "\n"
+
+
+def _sha(obj: Any) -> str:
+    return hashlib.sha256(_canon(obj).encode("utf-8")).hexdigest()
+
+
+def _load_seal() -> dict[str, str]:
+    assert SEAL.is_file(), SEAL
+    payload = json.loads(SEAL.read_text(encoding="utf-8"))
+    assert "scorecard_sha256" in payload and "ranking_sha256" in payload
+    return payload
+
+
 def test_scorecard_ordinary_keys() -> None:
     """Success criterion 1: scorecard.json is an ordinary file with the exact top level keys."""
     payload = _load_score()
@@ -97,34 +112,40 @@ def test_candidate_keys_sorted_ids() -> None:
 def test_quantized_contract_numbers() -> None:
     """Success criterion 4: numeric fields match the 6 decimal ROUND_HALF_EVEN contract, including wrong-model residue."""
     payload = _load_score()
-    expected = json.loads(EXP_SCORE.read_text(encoding="utf-8"))
-    assert payload["candidates"] == expected["candidates"]
+    seal = _load_seal()
+    assert _sha(payload) == seal["scorecard_sha256"]
     compact = wrong_models.compact_unjudged()
     leaf = wrong_models.leaf_k()
     width = wrong_models.ece_width()
     isolated = wrong_models.all_queries()
     globbed = wrong_models.global_slices()
+    tail = wrong_models.ece_tail()
     by_id = {row["id"]: row for row in payload["candidates"]}
     compact_id = {row["id"]: row for row in compact["candidates"]}
     leaf_id = {row["id"]: row for row in leaf["candidates"]}
     width_id = {row["id"]: row for row in width["candidates"]}
     isolated_id = {row["id"]: row for row in isolated["candidates"]}
     glob_id = {row["id"]: row for row in globbed["candidates"]}
+    tail_id = {row["id"]: row for row in tail["candidates"]}
     assert compact_id["aspen"]["rank_ndcg"] != by_id["aspen"]["rank_ndcg"]
     assert leaf_id["aspen"]["rank_ndcg"] != by_id["aspen"]["rank_ndcg"]
     assert width_id["larch"]["trust_ece"] != by_id["larch"]["trust_ece"]
     assert isolated_id["aspen"]["rank_ndcg"] != by_id["aspen"]["rank_ndcg"]
     assert by_id["aspen"]["rank_n_queries"] >= 2
     assert glob_id["maple"]["rank_ndcg"] != by_id["maple"]["rank_ndcg"]
+    assert tail_id["aspen"]["trust_ece"] != by_id["aspen"]["trust_ece"]
 
 
 def test_floor_outcomes() -> None:
     """Success criterion 5: floor_ok and drop_reason match the contract, including empty trust as a floor failure."""
     payload = _load_score()
-    expected = json.loads(EXP_SCORE.read_text(encoding="utf-8"))
+    seal = _load_seal()
+    assert _sha(payload) == seal["scorecard_sha256"]
     got = {row["id"]: (row["floor_ok"], row["drop_reason"]) for row in payload["candidates"]}
-    exp = {row["id"]: (row["floor_ok"], row["drop_reason"]) for row in expected["candidates"]}
-    assert got == exp
+    assert got["larch"] == (False, "trust_floor")
+    assert got["aspen"] == (True, "")
+    assert got["maple"] == (True, "")
+    assert got["cedar"] == (True, "")
     book = ref_engine.load_json(str(EMPTY_BOOK))
     protocol = ref_engine.load_json("/tests/inputs/protocol.json")
     screen, runs, qrels, trust, banned = ref_engine.load_tables(book)
@@ -142,11 +163,11 @@ def test_floor_outcomes() -> None:
 def test_ranking_order_and_drops() -> None:
     """Success criterion 6: published order and dropped ids match, and overlap or skipped floors change residue."""
     payload = _load_rank()
-    expected = json.loads(EXP_RANK.read_text(encoding="utf-8"))
-    assert payload == expected
+    seal = _load_seal()
+    assert _sha(payload) == seal["ranking_sha256"]
     skipped = wrong_models.skip_floors()
     overlapped = wrong_models.no_overlap()
-    assert skipped["order"] != expected["order"]
+    assert skipped["order"] != payload["order"]
     assert "larch" in skipped["order"]
     by_got = {row["id"]: row for row in _load_score()["candidates"]}
     by_ov = {row["id"]: row for row in overlapped["candidates"]}
@@ -194,8 +215,8 @@ def test_helpers_vaulted_and_mutation() -> None:
         )
         assert proc.returncode == 0, proc.stderr or proc.stdout
         payload = json.loads(proc.stdout.strip())
-        expected = json.loads(EXP_RANK.read_text(encoding="utf-8"))
-        assert payload["order"] == expected["order"]
+        expected_order = _load_rank()["order"]
+        assert payload["order"] == expected_order
         assert payload["fit"] is True
         assert payload["n"] > 0
         mutated = json.loads(VAULT_BOOK.read_text(encoding="utf-8"))
@@ -224,7 +245,7 @@ def test_helpers_vaulted_and_mutation() -> None:
         )
         assert proc2.returncode == 0, proc2.stderr or proc2.stdout
         mut_order = json.loads(proc2.stdout.strip())
-        assert mut_order != expected["order"]
+        assert mut_order != expected_order
 
 
 def test_no_fit_sidecars() -> None:

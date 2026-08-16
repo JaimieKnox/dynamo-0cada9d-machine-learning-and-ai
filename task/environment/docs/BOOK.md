@@ -87,7 +87,7 @@ Unjudged documents stay in cutoff slots at gain `0`. Compacting them out is reje
 
 Trust CSV columns are `row_id`, `candidate_id`, `score`, `label`, `overlap_id`. Eligibility matches screen, including the overlap id set.
 
-Equal-mass calibration error is required on eligible trust rows. Equal-width bins are rejected. Descending score bin order is rejected.
+Equal-mass calibration error is required on eligible trust rows. Sort eligible rows by score ascending then `row_id` ascending. Walk that order into `ece_bins` bins. When `n` is not divisible by the bin count `b`, the first `n mod b` bins each receive one leftover row so their size is `floor(n/b)+1`, and the remaining bins receive `floor(n/b)`. Equal-width score edges are rejected. Descending score bin order is rejected. Putting leftovers on the last bins, or assigning a row to `int(i * b / n)` or `round(i * n / b)`, is rejected.
 
 When there are no eligible trust rows, `trust_ece` is `0.0` and `trust_n` is `0`.
 

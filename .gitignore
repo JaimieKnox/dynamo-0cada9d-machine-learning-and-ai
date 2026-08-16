@@ -30,3 +30,7 @@ task/_gen_cairn.py
 # Dynamo local Gates A-C marker (never commit)
 task/.dynamo_probe_ok
 .dynamo_probe_ok
+
+# Verify-time sealed hashes (R197)
+sealed_expectations.json
+**/sealed_expectations.json

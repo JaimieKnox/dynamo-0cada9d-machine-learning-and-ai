@@ -145,7 +145,7 @@ def ece_equal_width(rows: list[dict[str, Any]], bins: int) -> float:
     return total
 
 
-def ece_equal_mass(rows: list[dict[str, Any]], bins: int) -> float:
+def ece_equal_mass(rows: list[dict[str, Any]], bins: int, tail: bool = False) -> float:
     if not rows:
         return 0.0
     ranked = sorted(rows, key=lambda r: (float(r["score"]), str(r["row_id"])))
@@ -153,7 +153,10 @@ def ece_equal_mass(rows: list[dict[str, Any]], bins: int) -> float:
     b = min(int(bins), n)
     base = n // b
     extra = n % b
-    sizes = [base + (1 if i < extra else 0) for i in range(b)]
+    if tail:
+        sizes = [base + (1 if i >= b - extra else 0) for i in range(b)]
+    else:
+        sizes = [base + (1 if i < extra else 0) for i in range(b)]
     total = 0.0
     idx = 0
     for size in sizes:
@@ -328,7 +331,7 @@ def evaluate_book(
             if opts.get("ece_width"):
                 rec["trust_ece"] = ece_equal_width(rows, bins)
             else:
-                rec["trust_ece"] = ece_equal_mass(rows, bins)
+                rec["trust_ece"] = ece_equal_mass(rows, bins, tail=bool(opts.get("ece_tail")))
             rec["mapped_trust"] = map_trust(rec["trust_ece"], span)
         rec["composite"] = (
             float(weights.get("screen", 0.0)) * rec["mapped_screen"]
