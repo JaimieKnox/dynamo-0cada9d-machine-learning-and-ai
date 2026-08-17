@@ -120,6 +120,7 @@ def test_quantized_contract_numbers() -> None:
     isolated = wrong_models.all_queries()
     globbed = wrong_models.global_slices()
     tail = wrong_models.ece_tail()
+    linear = wrong_models.linear_gain()
     by_id = {row["id"]: row for row in payload["candidates"]}
     compact_id = {row["id"]: row for row in compact["candidates"]}
     leaf_id = {row["id"]: row for row in leaf["candidates"]}
@@ -127,6 +128,7 @@ def test_quantized_contract_numbers() -> None:
     isolated_id = {row["id"]: row for row in isolated["candidates"]}
     glob_id = {row["id"]: row for row in globbed["candidates"]}
     tail_id = {row["id"]: row for row in tail["candidates"]}
+    linear_id = {row["id"]: row for row in linear["candidates"]}
     assert compact_id["aspen"]["rank_ndcg"] != by_id["aspen"]["rank_ndcg"]
     assert leaf_id["aspen"]["rank_ndcg"] != by_id["aspen"]["rank_ndcg"]
     assert width_id["larch"]["trust_ece"] != by_id["larch"]["trust_ece"]
@@ -134,6 +136,7 @@ def test_quantized_contract_numbers() -> None:
     assert by_id["aspen"]["rank_n_queries"] >= 2
     assert glob_id["maple"]["rank_ndcg"] != by_id["maple"]["rank_ndcg"]
     assert tail_id["aspen"]["trust_ece"] != by_id["aspen"]["trust_ece"]
+    assert linear_id["aspen"]["rank_ndcg"] != by_id["aspen"]["rank_ndcg"]
 
 
 def test_floor_outcomes() -> None:
@@ -167,8 +170,10 @@ def test_ranking_order_and_drops() -> None:
     assert _sha(payload) == seal["ranking_sha256"]
     skipped = wrong_models.skip_floors()
     overlapped = wrong_models.no_overlap()
+    globbed_rank = wrong_models.global_slices_ranking()
     assert skipped["order"] != payload["order"]
     assert "larch" in skipped["order"]
+    assert globbed_rank["order"] != payload["order"]
     by_got = {row["id"]: row for row in _load_score()["candidates"]}
     by_ov = {row["id"]: row for row in overlapped["candidates"]}
     assert by_ov["larch"]["screen_ap"] != by_got["larch"]["screen_ap"]

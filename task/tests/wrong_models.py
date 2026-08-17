@@ -68,3 +68,15 @@ def ece_tail(**_: Any) -> dict[str, Any]:
     """Putting equal-mass leftovers on the last bins changes trust ECE."""
     scorecard, _ranking = _replay({"ece_tail": True})
     return scorecard
+
+
+def linear_gain(**_: Any) -> dict[str, Any]:
+    """Using raw relevance as nDCG gain changes rank nDCG."""
+    scorecard, _ranking = _replay({"linear": True})
+    return scorecard
+
+
+def global_slices_ranking(**_: Any) -> dict[str, Any]:
+    """Book-level slice_mix as every candidate query set changes published order."""
+    _scorecard, ranking = _replay({"global_slices": True})
+    return ranking

@@ -81,7 +81,7 @@ Rank run columns are `candidate_id`, `query_id`, `doc_id`, `score`. Qrel columns
 
 When a profile lists both screen and rank, full-book rank is bound through that candidate's eligible screen recording. Isolated rank scoring of the run file is rejected. Rank-only profiles score every judged query. Copying a leaf-profile query reading onto the held full book is rejected.
 
-Unjudged documents stay in cutoff slots at gain `0`. Compacting them out is rejected. Queries with no judged documents are omitted. When no scored query remains, `rank_ndcg` is `0.0` and `rank_n_queries` is `0`.
+Unjudged documents stay in cutoff slots at gain `0`. Compacting them out is rejected. Judged gain at a cutoff slot is `2^rel - 1`. Using the raw relevance integer as the gain is rejected. Queries with no judged documents are omitted. When no scored query remains, `rank_ndcg` is `0.0` and `rank_n_queries` is `0`.
 
 ## Trust rows
 

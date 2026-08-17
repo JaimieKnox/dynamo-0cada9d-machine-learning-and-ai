@@ -83,10 +83,11 @@ def average_precision(rows: list[dict[str, Any]]) -> float:
     return total / hits
 
 
-def _dcg(rels: list[float], k: int) -> float:
+def _dcg(rels: list[float], k: int, linear: bool = False) -> float:
     total = 0.0
     for index, rel in enumerate(rels[:k], start=1):
-        total += (2.0 ** rel - 1.0) / math.log2(index + 1.0)
+        gain = rel if linear else (2.0 ** rel - 1.0)
+        total += gain / math.log2(index + 1.0)
     return total
 
 
@@ -95,6 +96,7 @@ def ndcg_at_k(
     qrels: dict[tuple[str, str], int],
     k: int,
     compact: bool = False,
+    linear: bool = False,
 ) -> tuple[float, int]:
     queries = sorted({str(row["query_id"]) for row in runs})
     scores: list[float] = []
@@ -114,10 +116,10 @@ def ndcg_at_k(
             else:
                 gains.append(float(qrels[key]))
         ideal = sorted(judged, reverse=True) + [0.0] * k
-        idcg = _dcg(ideal, k)
+        idcg = _dcg(ideal, k, linear=linear)
         if idcg == 0.0:
             continue
-        scores.append(_dcg(gains, k) / idcg)
+        scores.append(_dcg(gains, k, linear=linear) / idcg)
     if not scores:
         return 0.0, 0
     return sum(scores) / len(scores), len(scores)
@@ -321,7 +323,13 @@ def evaluate_book(
                         if r["candidate_id"] == cid and str(r["slice"])
                     }
                 c_runs = [r for r in c_runs if str(r["query_id"]) in allowed]
-            ndcg, nq = ndcg_at_k(c_runs, qrels, k, compact=bool(opts.get("compact")))
+            ndcg, nq = ndcg_at_k(
+                c_runs,
+                qrels,
+                k,
+                compact=bool(opts.get("compact")),
+                linear=bool(opts.get("linear")),
+            )
             rec["rank_ndcg"] = ndcg
             rec["rank_n_queries"] = nq
             rec["mapped_rank"] = map_rank(ndcg)
