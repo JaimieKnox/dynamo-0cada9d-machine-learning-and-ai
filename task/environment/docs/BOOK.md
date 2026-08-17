@@ -83,6 +83,8 @@ When a profile lists both screen and rank, full-book rank is bound through that 
 
 Unjudged documents stay in cutoff slots at gain `0`. Compacting them out is rejected. Judged gain at a cutoff slot is `2^rel - 1`. Using the raw relevance integer as the gain is rejected. Queries with no judged documents are omitted. When no scored query remains, `rank_ndcg` is `0.0` and `rank_n_queries` is `0`.
 
+Per query, ideal DCG at cutoff `k` is DCG of the list formed by sorting every qrel relevance for that query descending, then appending `k` unjudged cutoff slots at gain `0`, truncated to `k` positions. Query nDCG is run DCG divided by that ideal DCG. Candidate `rank_ndcg` is the mean query nDCG across scored queries. Using the actual run order, or only judged documents that appear in the run, as the ideal list is rejected.
+
 ## Trust rows
 
 Trust CSV columns are `row_id`, `candidate_id`, `score`, `label`, `overlap_id`. Eligibility matches screen, including the overlap id set.
