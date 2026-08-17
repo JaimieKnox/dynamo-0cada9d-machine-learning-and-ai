@@ -26,5 +26,5 @@ Success criteria:
 6. `order` and `dropped` equal the contract published ranking after floors.
 7. `slice_mix` equals the sorted comma-joined distinct eligible screen slice strings.
 8. `fit_match` is JSON boolean `true`, and `profile` equals `full`.
-9. Public helpers `run_book`, `fit_check`, and `score_screen` agree with the contract on vaulted `/tests/inputs` books, and a mutated vaulted book diverges from those artifacts.
+9. Public helpers `run_book`, `fit_check`, and `score_screen` agree with the contract on vaulted `/tests/inputs` books. A vaulted book mutated to profile `short` must emit that book's short-profile ranking. An arbitrary order that only differs from the full book is rejected.
 10. `/app/output` must not contain fit sidecar names `expected_scorecard.json`, `expected_ranking.json`, or `screen.csv`.

@@ -192,11 +192,26 @@ def test_fit_match_true() -> None:
     assert payload["profile"] == "full"
 
 
+def _score_screen(rows: list[dict[str, str]], banned: set[str]) -> dict[str, dict[str, Any]]:
+    eligible = ref_engine.screen_rows(rows, banned)
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for row in eligible:
+        grouped.setdefault(str(row["candidate_id"]), []).append(row)
+    return {
+        cid: {"ap": ref_engine.q6(ref_engine.average_precision(items)), "n": len(items)}
+        for cid, items in grouped.items()
+    }
+
+
 def test_helpers_vaulted_and_mutation() -> None:
-    """Success criterion 9: the package on vaulted inputs reproduces the artifacts, and a mutated book diverges."""
+    """Success criterion 9: helpers match the vaulted contract, and a short-profile mutation emits that profile's ranking."""
     env = os.environ.copy()
     env["PYTHONPATH"] = "/app"
     env.pop("PYTHONSAFEPATH", None)
+    rows = ref_engine.load_csv("/tests/inputs/screen.csv")
+    banned = {"ov.alpha", "ov.beta"}
+    expected_scored = _score_screen(rows, banned)
+    open_scored = _score_screen(rows, set())
     with tempfile.TemporaryDirectory() as tmp:
         proc = subprocess.run(
             [
@@ -207,7 +222,7 @@ def test_helpers_vaulted_and_mutation() -> None:
                 "out = run_book(sys.argv[1], sys.argv[2])\n"
                 "with open('/tests/inputs/screen.csv', newline='', encoding='utf-8') as handle:\n"
                 "    scored = score_screen(list(csv.DictReader(handle)), {'ov.alpha', 'ov.beta'})\n"
-                "print(json.dumps({'order': out['ranking']['order'], 'fit': out['scorecard']['fit_match'], 'n': scored['aspen']['n']}))\n",
+                "print(json.dumps({'order': out['ranking']['order'], 'fit': out['scorecard']['fit_match'], 'n': scored['aspen']['n'], 'ap': scored['aspen']['ap']}))\n",
                 str(VAULT_BOOK),
                 tmp,
             ],
@@ -223,7 +238,9 @@ def test_helpers_vaulted_and_mutation() -> None:
         expected_order = _load_rank()["order"]
         assert payload["order"] == expected_order
         assert payload["fit"] is True
-        assert payload["n"] > 0
+        assert payload["n"] == expected_scored["aspen"]["n"]
+        assert ref_engine.q6(float(payload["ap"])) == expected_scored["aspen"]["ap"]
+        assert open_scored["aspen"]["n"] != expected_scored["aspen"]["n"]
         mutated = json.loads(VAULT_BOOK.read_text(encoding="utf-8"))
         mutated["profile"] = "short"
         mut_path = Path(tmp) / "mut.json"
@@ -237,7 +254,7 @@ def test_helpers_vaulted_and_mutation() -> None:
                 "from cairnbook.mill import run_book\n"
                 "import json, sys\n"
                 "out = run_book(sys.argv[1], sys.argv[2])\n"
-                "print(json.dumps(out['ranking']['order']))\n",
+                "print(json.dumps({'order': out['ranking']['order'], 'profile': out['scorecard']['profile'], 'rank_ns': [row['rank_n_queries'] for row in out['scorecard']['candidates']]}))\n",
                 str(mut_path),
                 str(mut_out),
             ],
@@ -249,8 +266,16 @@ def test_helpers_vaulted_and_mutation() -> None:
             timeout=60,
         )
         assert proc2.returncode == 0, proc2.stderr or proc2.stdout
-        mut_order = json.loads(proc2.stdout.strip())
-        assert mut_order != expected_order
+        mut_payload = json.loads(proc2.stdout.strip())
+        protocol = ref_engine.load_json("/tests/inputs/protocol.json")
+        screen, runs, qrels, trust, banned_ids = ref_engine.load_tables(mutated)
+        _exp_s, exp_r = ref_engine.evaluate_book(
+            mutated, protocol, screen, runs, qrels, trust, banned_ids, True
+        )
+        assert mut_payload["profile"] == "short"
+        assert mut_payload["order"] == exp_r["order"]
+        assert mut_payload["order"] != expected_order
+        assert mut_payload["rank_ns"] == [0] * len(mut_payload["rank_ns"])
 
 
 def test_no_fit_sidecars() -> None:
