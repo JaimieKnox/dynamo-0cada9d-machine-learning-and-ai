@@ -149,16 +149,36 @@ def test_floor_outcomes() -> None:
     assert got["aspen"] == (True, "")
     assert got["maple"] == (True, "")
     assert got["cedar"] == (True, "")
-    book = ref_engine.load_json(str(EMPTY_BOOK))
-    protocol = ref_engine.load_json("/tests/inputs/protocol.json")
-    screen, runs, qrels, trust, banned = ref_engine.load_tables(book)
-    empty_s, _empty_r = ref_engine.evaluate_book(
-        book, protocol, screen, runs, qrels, trust, banned, True
-    )
-    aspen = next(row for row in empty_s["candidates"] if row["id"] == "aspen")
-    assert aspen["trust_n"] == 0
-    assert aspen["floor_ok"] is False
-    assert aspen["drop_reason"] == "trust_floor"
+    env = os.environ.copy()
+    env["PYTHONPATH"] = "/app"
+    env.pop("PYTHONSAFEPATH", None)
+    with tempfile.TemporaryDirectory() as tmp:
+        proc = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "from cairnbook.mill import run_book\n"
+                "import json, sys\n"
+                "out = run_book(sys.argv[1], sys.argv[2])\n"
+                "aspen = next(row for row in out['scorecard']['candidates'] if row['id'] == 'aspen')\n"
+                "print(json.dumps({'trust_n': aspen['trust_n'], 'floor_ok': aspen['floor_ok'], 'drop_reason': aspen['drop_reason']}))\n",
+                str(EMPTY_BOOK),
+                tmp,
+            ],
+            env=env,
+            cwd="/tests",
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert proc.returncode == 0, proc.stderr or proc.stdout
+        empty_aspen = json.loads(proc.stdout.strip())
+    assert empty_aspen["trust_n"] == 0
+    assert empty_aspen["floor_ok"] is False
+    assert empty_aspen["drop_reason"] == "trust_floor"
+    skipped = wrong_models.skip_floors()
+    assert skipped["order"] != _load_rank()["order"]
     for path in VAULTED_FILES:
         assert Path(path).is_file(), path
 
