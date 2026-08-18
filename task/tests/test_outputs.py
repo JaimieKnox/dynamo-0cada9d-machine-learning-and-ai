@@ -55,11 +55,25 @@ SIDECARS = {
 
 
 def _assert_ordinary_file(path: Path) -> None:
+    """Ordinary file under /app/output. Reject leaf/parent symlinks and resolve() escapes."""
     assert path.exists(), f"missing output {path}"
-    assert not path.is_symlink(), f"symlink outputs are rejected: {path}"
+    assert path.is_file() and not path.is_symlink(), f"symlink outputs are rejected: {path}"
+    root = OUTPUT_ROOT
+    root_res = root.resolve()
+    cur = path
+    reached_root = False
+    while True:
+        assert not cur.is_symlink(), f"symlink path components are rejected: {cur}"
+        if cur == root:
+            reached_root = True
+            break
+        if cur.parent == cur:
+            break
+        cur = cur.parent
+    assert reached_root, f"output not under {root}: {path}"
     resolved = path.resolve()
-    assert OUTPUT_ROOT.resolve() in resolved.parents or resolved == OUTPUT_ROOT.resolve()
     assert resolved.is_file(), f"not an ordinary file: {path}"
+    assert root_res in resolved.parents or resolved == root_res, f"output escapes {root}: {path}"
 
 
 def _load_score() -> dict[str, Any]:
