@@ -20,6 +20,7 @@ RANKING = OUTPUT_ROOT / "ranking.json"
 SEAL = Path(os.environ.get("CAIRN_SEAL", "/logs/verifier/sealed_expectations.json"))
 VAULT_BOOK = Path("/tests/inputs/book.json")
 EMPTY_BOOK = Path("/tests/inputs/empty_trust_book.json")
+SCREEN_FLOOR_BOOK = Path("/tests/inputs/screen_floor_book.json")
 VAULTED_FILES = (
     "/tests/inputs/empty_trust.csv",
     "/tests/inputs/empty_trust_none.csv",
@@ -27,6 +28,10 @@ VAULTED_FILES = (
     "/tests/inputs/overlap.json",
     "/tests/inputs/rank_qrels.csv",
     "/tests/inputs/rank_runs.csv",
+    "/tests/inputs/screen_floor_eq.csv",
+    "/tests/inputs/screen_floor_rank_qrels.csv",
+    "/tests/inputs/screen_floor_rank_runs.csv",
+    "/tests/inputs/screen_floor_trust.csv",
     "/tests/inputs/trust.csv",
 )
 
@@ -191,6 +196,46 @@ def test_floor_outcomes() -> None:
     assert empty_aspen["trust_n"] == 0
     assert empty_aspen["floor_ok"] is False
     assert empty_aspen["drop_reason"] == "trust_floor"
+    env = os.environ.copy()
+    env["PYTHONPATH"] = "/app"
+    env.pop("PYTHONSAFEPATH", None)
+    with tempfile.TemporaryDirectory() as tmp:
+        proc = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "from cairnbook.mill import run_book\n"
+                "import json, sys\n"
+                "out = run_book(sys.argv[1], sys.argv[2])\n"
+                "bound = next(row for row in out['scorecard']['candidates'] if row['id'] == 'bound')\n"
+                "print(json.dumps({'screen_ap': bound['screen_ap'], 'floor_ok': bound['floor_ok'], 'drop_reason': bound['drop_reason'], 'order': out['ranking']['order']}))\n",
+                str(SCREEN_FLOOR_BOOK),
+                tmp,
+            ],
+            env=env,
+            cwd="/tests",
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert proc.returncode == 0, proc.stderr or proc.stdout
+        bound_payload = json.loads(proc.stdout.strip())
+    protocol = ref_engine.load_json("/tests/inputs/protocol.json")
+    book = ref_engine.load_json(str(SCREEN_FLOOR_BOOK))
+    screen, runs, qrels, trust, banned = ref_engine.load_tables(book)
+    expected_s, expected_r = ref_engine.evaluate_book(
+        book, protocol, screen, runs, qrels, trust, banned, True
+    )
+    expected_bound = next(row for row in expected_s["candidates"] if row["id"] == "bound")
+    assert bound_payload["screen_ap"] == expected_bound["screen_ap"] == 0.5
+    assert bound_payload["floor_ok"] is True
+    assert bound_payload["drop_reason"] == ""
+    assert bound_payload["order"] == expected_r["order"] == ["bound"]
+    lte = wrong_models.screen_lte()
+    lte_bound = next(row for row in lte["candidates"] if row["id"] == "bound")
+    assert lte_bound["floor_ok"] is False
+    assert lte_bound["drop_reason"] == "screen_floor"
     skipped = wrong_models.skip_floors()
     assert skipped["order"] != _load_rank()["order"]
     for path in VAULTED_FILES:

@@ -350,7 +350,11 @@ def evaluate_book(
         if not opts.get("skip_floors"):
             if "screen" in suites and rec["screen_n"] == 0:
                 reasons.append("screen_floor")
-            elif "screen" in suites and rec["screen_ap"] < float(floors["screen_ap"]):
+            elif "screen" in suites and (
+                rec["screen_ap"] <= float(floors["screen_ap"])
+                if opts.get("screen_lte")
+                else rec["screen_ap"] < float(floors["screen_ap"])
+            ):
                 reasons.append("screen_floor")
             if "rank" in suites and rec["rank_n_queries"] == 0:
                 reasons.append("rank_floor")

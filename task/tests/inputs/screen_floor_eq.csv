@@ -1,0 +1,5 @@
+row_id,candidate_id,score,label,slice,overlap_id
+b1,bound,0.9,0,east,
+b2,bound,0.8,1,east,
+b3,bound,0.7,0,east,
+b4,bound,0.6,1,east,

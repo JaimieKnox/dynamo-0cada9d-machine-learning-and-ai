@@ -1,0 +1,5 @@
+query_id,doc_id,rel
+east,d1,1
+east,d2,0
+east,d3,1
+east,d4,0

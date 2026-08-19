@@ -8,13 +8,17 @@ from typing import Any
 import ref_engine
 
 BOOK = "/tests/inputs/book.json"
+SCREEN_FLOOR_BOOK = "/tests/inputs/screen_floor_book.json"
 PROTOCOL = "/tests/inputs/protocol.json"
 SCREEN = Path("/app/data/screen.csv")
 
 
-def _replay(opts: dict[str, Any] | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
+def _replay(
+    opts: dict[str, Any] | None = None,
+    book_path: str = BOOK,
+) -> tuple[dict[str, Any], dict[str, Any]]:
     assert SCREEN.is_file(), SCREEN
-    book = ref_engine.load_json(BOOK)
+    book = ref_engine.load_json(book_path)
     protocol = ref_engine.load_json(PROTOCOL)
     screen, runs, qrels, trust, banned = ref_engine.load_tables(book)
     return ref_engine.evaluate_book(
@@ -73,6 +77,12 @@ def ece_tail(**_: Any) -> dict[str, Any]:
 def linear_gain(**_: Any) -> dict[str, Any]:
     """Using raw relevance as nDCG gain changes rank nDCG."""
     scorecard, _ranking = _replay({"linear": True})
+    return scorecard
+
+
+def screen_lte(**_: Any) -> dict[str, Any]:
+    """Using <= on screen floor rejects equality-at-floor candidates."""
+    scorecard, _ranking = _replay({"screen_lte": True}, SCREEN_FLOOR_BOOK)
     return scorecard
 
 
